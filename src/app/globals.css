@@ -24,3 +24,34 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+
+/* Dashed border with controllable dash and gap sizes */
+.custom-dashed {
+  --dash-size: 16px;  /* length of each dash */
+  --gap-size: 14px;   /* space between dashes */
+  --border-width: 2px;
+  --dash-color: #d1d5db; /* gray-300 */
+  position: relative;
+  border-radius: 12px; /* inherit roundness similar to Tailwind rounded-xl */
+}
+
+.custom-dashed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+
+  /* Four sides created using repeating backgrounds */
+  background:
+    /* top */
+    linear-gradient(90deg, var(--dash-color) 0 var(--dash-size), transparent var(--dash-size) calc(var(--dash-size) + var(--gap-size))) top left / calc(var(--dash-size) + var(--gap-size)) var(--border-width) repeat-x,
+    /* bottom */
+    linear-gradient(90deg, var(--dash-color) 0 var(--dash-size), transparent var(--dash-size) calc(var(--dash-size) + var(--gap-size))) bottom left / calc(var(--dash-size) + var(--gap-size)) var(--border-width) repeat-x,
+    /* left */
+    linear-gradient(0deg, var(--dash-color) 0 var(--dash-size), transparent var(--dash-size) calc(var(--dash-size) + var(--gap-size))) top left / var(--border-width) calc(var(--dash-size) + var(--gap-size)) repeat-y,
+    /* right */
+    linear-gradient(0deg, var(--dash-color) 0 var(--dash-size), transparent var(--dash-size) calc(var(--dash-size) + var(--gap-size))) top right / var(--border-width) calc(var(--dash-size) + var(--gap-size)) repeat-y;
+}
+

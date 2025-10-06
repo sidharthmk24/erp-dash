@@ -3,6 +3,7 @@ import React, { useMemo, useState, useCallback, useRef } from "react";
 import { MoreVertical, Trash2 } from "lucide-react";
 import InfoButton from "./InfoButton";
 import { people, Person } from "@/utils/employe";
+import AttendanceUpdateModal from "./AttendanceUpdateModal";
 
 type Reminder = { name: string; note: string };
 
@@ -28,6 +29,7 @@ export default function RightSidebar({ onHasContentChange }: { onHasContentChang
   const [attendanceMenuOpen, setAttendanceMenuOpen] = useState(false);
   const [showCalendar, setShowCalendar] = useState(true);
   const [showAttendance, setShowAttendance] = useState(true);
+  const [showUpdateModal, setShowUpdateModal] = useState(false);
 
   // Notify parent whether any widget is visible
   React.useEffect(() => {
@@ -258,23 +260,7 @@ export default function RightSidebar({ onHasContentChange }: { onHasContentChang
           </div>
 
           {/* Top Right MoreVertical with Dropdown */}
-          <div className="relative">
-            <MoreVertical
-              className="text-gray-400 cursor-pointer"
-              size={20}
-              onClick={() => setCalendarMenuOpen((prev) => !prev)}
-            />
-            {calendarMenuOpen && (
-              <div className="absolute right-0 mt-2 w-40 rounded-md bg-white shadow-lg ring-1 ring-gray-200 z-10">
-                <button
-                  onClick={() => handleRemoveWidget("Calendar")}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
-                >
-                  <Trash2 size={16} /> Remove Widget
-                </button>
-              </div>
-            )}
-          </div>
+         
         </div>
 
         {/* Calendar Row */}
@@ -300,12 +286,12 @@ export default function RightSidebar({ onHasContentChange }: { onHasContentChang
                 <div
                   key={i}
                   onClick={() => setSelectedAbsIdx(absIdx)}
-                  className={`flex flex-col items-center justify-center p-2 rounded-lg cursor-pointer transition duration-300 ease-in-out ${active ? "bg-[#FFE1E2]" : ""}`}
+                  className={`flex flex-col items-center justify-center cursor-pointer transition duration-300 ease-in-out ${active ? "bg-white border-2 border-red-500 m-1 p-1" : "rounded-lg p-2"}`}
                 >
-                  <div className={`text-[16px] leading-tight ${active ? "text-[#821A1E] font-semibold" : "text-[#CFCFCF]"}`}>
+                  <div className={`text-[16px] leading-tight ${active ? "text-[#CFCFCF] font-semibold" : "text-[#CFCFCF]"}`}>
                     {String(day).padStart(2, "0")}
                   </div>
-                  <div className={`text-[14px] ${active ? "text-[#821A1E] font-medium" : "text-[#CFCFCF]"}`}>
+                  <div className={`text-[14px] ${active ? "text-[#CFCFCF] font-medium" : "text-[#CFCFCF]"}`}>
                     {dow}
                   </div>
                 </div>
@@ -355,24 +341,13 @@ export default function RightSidebar({ onHasContentChange }: { onHasContentChang
 
           {/* Attendance Actions */}
           <div className="relative flex gap-2">
-            <button className="text-[11px] border border-gray-500 rounded-full px-5 py-2 text-[#838383] hover:text-gray-700 transition">
+            <button
+              className="text-[11px] flex items-center justify-center  border border-[#E8E8E8] rounded-full px-5 py-2 text-[#838383] hover:text-white hover:bg-[#F43F46] transition hover:border-none"
+              onClick={() => setShowUpdateModal(true)}
+            >
               Update
             </button>
-            <MoreVertical
-              className="text-gray-400 cursor-pointer mt-1"
-              size={26}
-              onClick={() => setAttendanceMenuOpen((prev) => !prev)}
-            />
-            {attendanceMenuOpen && (
-              <div className="absolute right-0 mt-8 w-40 rounded-md bg-white shadow-lg ring-1 ring-gray-200 z-10">
-                <button
-                  onClick={() => handleRemoveWidget("Attendance")}
-                  className="flex w-full items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
-                >
-                  <Trash2 size={16} /> Remove Widget
-                </button>
-              </div>
-            )}
+     
           </div>
         </div>
 
@@ -421,6 +396,7 @@ export default function RightSidebar({ onHasContentChange }: { onHasContentChang
         </div>
       </div>
       )}
+      <AttendanceUpdateModal open={showUpdateModal} onClose={() => setShowUpdateModal(false)} />
     </aside>
   );
 }
