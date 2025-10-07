@@ -15,12 +15,15 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const token = await getAccessTokenFromSession(sessionId);
-    if (!token) return NextResponse.json({ error: "No token" }, { status: 401 });
+    const accessToken = await getAccessTokenFromSession(sessionId);
+    if (!accessToken) {
+      return NextResponse.json({ error: "Access token not found" }, { status: 401 });
+    }
 
-    const events = await fetchCalendarEvents(token, start, end);
+    const events = await fetchCalendarEvents(accessToken, start, end);
     return NextResponse.json({ value: events });
   } catch (e: any) {
+    console.error("Calendar fetch failed:", e);
     return NextResponse.json({ error: e?.message || "Failed to fetch events" }, { status: 500 });
   }
 }

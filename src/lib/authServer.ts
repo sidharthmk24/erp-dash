@@ -8,8 +8,14 @@ const TENANT_ID = (process.env.MS_TENANT_ID as string) || (process.env.TENAT_ID 
 const CLIENT_SECRET = process.env.MS_CLIENT_SECRET as string;
 const REDIRECT_URI = process.env.MS_REDIRECT_URI as string;
 
-export const GRAPH_SCOPE = ["https://graph.microsoft.com/Calendars.Read"];
-
+export const GRAPH_SCOPE = [
+  "openid",
+  "profile",
+  "email",
+  "offline_access",
+  "User.Read",
+  "Calendars.Read"
+];
 // In-memory session store: sessionId -> serialized token cache string
 // Note: For production, replace with a durable store (Redis/DB) and add encryption at rest.
 const sessionCache = new Map<string, string>();
@@ -85,9 +91,13 @@ export async function getAccessTokenFromSession(sessionId: string) {
   const accounts = await cca.getTokenCache().getAllAccounts();
   const account = accounts[0] as AccountInfo | undefined;
   if (!account) return undefined;
-  const res = await cca.acquireTokenSilent({ account, scopes: GRAPH_SCOPE });
-  persistSession(sessionId, cca); // persist refreshed cache
-  return res?.accessToken;
+  const result = await cca.acquireTokenSilent({
+    account,
+    scopes: GRAPH_SCOPE,
+  });
+  // Persist any cache updates (e.g., refreshed tokens)
+  persistSession(sessionId, cca);
+  return result?.accessToken;
 }
 
 export async function fetchCalendarEvents(accessToken: string, startISO: string, endISO: string) {

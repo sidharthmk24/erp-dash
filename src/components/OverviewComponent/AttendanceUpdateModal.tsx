@@ -12,6 +12,7 @@ type OutlookEvent = {
 
 import { people, Person } from "@/utils/employe";
 import InfoButton from "./InfoButton";
+import OutlookMonthCalendar from "@/components/Calendar/OutlookMonth";
 
 export default function AttendanceUpdateModal({
   open,
@@ -63,11 +64,18 @@ export default function AttendanceUpdateModal({
     });
     setVisibleMonthLabel(label);
   }, [mounted]);
+
   const rightScrollRef = useRef<HTMLDivElement | null>(null);
-  const [visibleYM, setVisibleYM] = useState<{ year: number; month: number } | null>(null);
-  const [eventsByDate, setEventsByDate] = useState<Record<string, OutlookEvent[]>>({});
+  const [visibleYM, setVisibleYM] = useState<{
+    year: number;
+    month: number;
+  } | null>(null);
+  const [eventsByDate, setEventsByDate] = useState<
+    Record<string, OutlookEvent[]>
+  >({});
   const [openDayKey, setOpenDayKey] = useState<string | null>(null);
   const [hoverDayKey, setHoverDayKey] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   // Fetch events helper for the currently visible year/month
   const refreshVisibleMonth = React.useCallback(async () => {
@@ -76,15 +84,21 @@ export default function AttendanceUpdateModal({
     const { year, month } = visibleYM; // month 0-based
     const start = new Date(year, month, 1, 0, 0, 0);
     const end = new Date(year, month + 1, 0, 23, 59, 59);
-    const startISO = new Date(Date.UTC(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0)).toISOString();
-    const endISO = new Date(Date.UTC(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59)).toISOString();
+    const startISO = new Date(
+      Date.UTC(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0)
+    ).toISOString();
+    const endISO = new Date(
+      Date.UTC(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59)
+    ).toISOString();
 
     try {
-      const url = `/api/calendar/events?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`;
+      const url = `/api/calendar/events?start=${encodeURIComponent(
+        startISO
+      )}&end=${encodeURIComponent(endISO)}`;
       const res = await fetch(url);
       if (res.status === 401) {
-        console.warn("Not authenticated with Microsoft. Redirecting to login...");
-        window.location.href = "/api/auth/login";
+        console.warn("Not authenticated with Microsoft. Sign-in required.");
+        setNeedsLogin(true);
         return;
       }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -95,16 +109,34 @@ export default function AttendanceUpdateModal({
         const dt = ev.start?.dateTime;
         if (!dt) continue;
         const d = new Date(dt);
-        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        // Use UTC parts to match server timezone preference and avoid off-by-one
+        const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(
+          2,
+          "0"
+        )}-${String(d.getUTCDate()).padStart(2, "0")}`;
         (map[key] = map[key] || []).push(ev);
       }
       setEventsByDate(map);
-      console.debug("Outlook events fetched:", events.length, "visibleYM:", visibleYM);
+      console.debug(
+        "Outlook events fetched:",
+        events.length,
+        "visibleYM:",
+        visibleYM
+      );
     } catch (e) {
       setEventsByDate({});
       console.warn("/api/calendar/events failed", e);
     }
   }, [open, visibleYM]);
+
+  // Auto-refresh every 30s when modal is open
+  useEffect(() => {
+    if (!open) return;
+    const id = setInterval(() => {
+      refreshVisibleMonth().catch(console.error);
+    }, 30000);
+    return () => clearInterval(id);
+  }, [open, refreshVisibleMonth]);
 
   // Set initial visible year/month when modal opens so we fetch immediately
   useEffect(() => {
@@ -241,12 +273,20 @@ export default function AttendanceUpdateModal({
 
               <div className="col-span-1 flex items-center justify-end gap-1 py-2 pr-3">
                 <span>Leave Accrual</span>
-                <InfoButton tooltip="Total leaves accrued per month" style1="top-full" style2="bottom-6" />
+                <InfoButton
+                  tooltip="Total leaves accrued per month"
+                  style1="top-full"
+                  style2="bottom-6"
+                />
               </div>
 
               <div className="col-span-2 flex items-center justify-end gap-1 py-2 pr-4">
                 <span>Leave Balance</span>
-                <InfoButton tooltip="Total leaves left for team members this year"  style1="top-full" style2="bottom-6" />
+                <InfoButton
+                  tooltip="Total leaves left for team members this year"
+                  style1="top-full"
+                  style2="bottom-6"
+                />
               </div>
             </div>
 
@@ -330,19 +370,19 @@ export default function AttendanceUpdateModal({
 
           {/* Right: Calendar */}
           {mounted && (
-          <div className="w-[420px] flex flex-col h-full overflow-hidden">
-            <div className="flex items-center justify-between px-6 pt-6 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="text-[20px] font-medium text-[#202020]">
-                  Monthly Overview
-                </span>
-                <InfoButton
-                  tooltip="Daily breakdown of team attendance"
-                  style1="top-full"
-                  style2="bottom-6"
-                />
-              </div>
-              <div className="flex items-center gap-3">
+            <div className="w-[420px] flex flex-col h-full overflow-hidden">
+              <div className="flex items-center justify-between px-6 pt-6 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-[20px] font-medium text-[#202020]">
+                    Monthly Overview
+                  </span>
+                  <InfoButton
+                    tooltip="Daily breakdown of team attendance"
+                    style1="top-full"
+                    style2="bottom-6"
+                  />
+                </div>
+                <div className="flex items-center gap-3">
                 <span className="text-[16px] text-[#989898]">
                   {selectedTopRight || visibleMonthLabel}
                 </span>
@@ -354,34 +394,24 @@ export default function AttendanceUpdateModal({
                 >
                   Refresh
                 </button>
-                <a
-                  href="/api/auth/login"
-                  className="text-[12px] px-2 py-1 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
+                <button
+                  type="button"
+                  onClick={() => {
+                    try { sessionStorage.setItem("reopenAttendanceModal", "1"); } catch {}
+                    window.location.href = "/api/auth/login";
+                  }}
+                  className={`text-[12px] px-2 py-1 rounded-md border ${needsLogin ? "border-red-300 text-red-700 hover:bg-red-50" : "border-gray-300 text-gray-700 hover:bg-gray-50"}`}
+                  title={needsLogin ? "Sign in required" : "Connect Outlook"}
                 >
-                  Connect Outlook
-                </a>
+                  {needsLogin ? "Connect Outlook (Sign in)" : "Connect Outlook"}
+                  {needsLogin && <span className="text-[10px] text-gray-500 ml-1">(Sign in required)</span>}
+                </button>
               </div>
             </div>
-            <div
-              ref={rightScrollRef}
-              className="min-h-0 flex-1 overflow-y-auto pr-1"
-            >
-              <MonthScroller
-                onVisibleMonthChange={setVisibleMonthLabel}
-                onVisibleYearMonthChange={(y, m) => setVisibleYM({ year: y, month: m })}
-                scrollRootRef={rightScrollRef}
-                selectedPerson={selectedPerson}
-                attendance={selectedAttendance || {}}
-                selectedDateStatus={selectedDateStatus}
-                onSelectDay={(date, status) =>
-                  setSelectedDateStatus({ date, status })
-                }
-                eventsByDate={eventsByDate}
-                openDayKey={openDayKey}
-                setOpenDayKey={setOpenDayKey}
-              />
+              <div className="min-h-0 flex-1 overflow-hidden pr-1">
+                <OutlookMonthCalendar />
+              </div>
             </div>
-          </div>
           )}
         </div>
 
@@ -496,7 +526,8 @@ function MonthScroller({
         if (label) onVisibleMonthChange(label);
         const yAttr = visible.target.getAttribute("data-year");
         const mAttr = visible.target.getAttribute("data-month-index");
-        if (yAttr && mAttr) onVisibleYearMonthChange(Number(yAttr), Number(mAttr));
+        if (yAttr && mAttr)
+          onVisibleYearMonthChange(Number(yAttr), Number(mAttr));
       },
       {
         root: rootEl,
@@ -629,8 +660,10 @@ function MonthSection({
             selectedDate.getDate() === c.date.getDate()
           );
 
-          const key = formatDateKey(c.date);
-          const status = selectedPersonAttendance[key];
+          // Build keys: UTC for events (Graph response normalized to UTC), local for attendance dataset
+          const eventsKey = formatDateKeyUTC(c.date);
+          const statusKey = formatDateKey(c.date);
+          const status = selectedPersonAttendance[statusKey];
           const markerText =
             status === "P" || status === "L" || status === "H" ? status : "";
           const markerClass =
@@ -650,11 +683,11 @@ function MonthSection({
               key={idx}
               onClick={() => {
                 onSelectDay(c.date, status);
-                const k = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
+                const k = formatDateKeyUTC(c.date);
                 setOpenDayKey((prev) => (prev === k ? null : k));
               }}
               onMouseEnter={() => {
-                const k = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
+                const k = formatDateKeyUTC(c.date);
                 setHoverDayKey(k);
               }}
               onMouseLeave={() => setHoverDayKey(null)}
@@ -685,22 +718,37 @@ function MonthSection({
                 </span>
               )}
               {/* event indicator (from server events) */}
-              {c.inMonth && (eventsByDate[key]?.length || 0) > 0 && (
+              {c.inMonth && (eventsByDate[eventsKey]?.length || 0) > 0 && (
                 <span className="absolute bottom-1 right-1 min-w-[14px] px-1 h-4 rounded-full bg-sky-100 text-sky-700 text-[10px] flex items-center justify-center">
-                  {eventsByDate[key].length}
+                  {eventsByDate[eventsKey].length}
                 </span>
               )}
 
               {/* simple popover listing events */}
-              {openDayKey === key && (eventsByDate[key]?.length || 0) > 0 && (
+              {openDayKey === eventsKey && (eventsByDate[eventsKey]?.length || 0) > 0 && (
                 <div className="absolute z-20 bottom-6 right-1 w-44 max-h-44 overflow-auto rounded-md border border-gray-200 bg-white shadow-md p-2 text-[11px] text-gray-700">
-                  {eventsByDate[key].map((ev) => {
-                    const s = ev.start?.dateTime ? new Date(ev.start.dateTime) : null;
-                    const e = ev.end?.dateTime ? new Date(ev.end.dateTime) : null;
-                    const time = s && e ? `${s.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${e.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : "All day";
+                  {eventsByDate[eventsKey].map((ev) => {
+                    const s = ev.start?.dateTime
+                      ? new Date(ev.start.dateTime)
+                      : null;
+                    const e = ev.end?.dateTime
+                      ? new Date(ev.end.dateTime)
+                      : null;
+                    const time =
+                      s && e
+                        ? `${s.toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })} - ${e.toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}`
+                        : "All day";
                     return (
                       <div key={ev.id} className="mb-1 last:mb-0">
-                        <div className="font-medium truncate">{ev.subject || "(No title)"}</div>
+                        <div className="font-medium truncate">
+                          {ev.subject || "(No title)"}
+                        </div>
                         <div className="text-gray-500">{time}</div>
                       </div>
                     );
@@ -731,6 +779,13 @@ function formatDateKey(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatDateKeyUTC(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
 }
 
