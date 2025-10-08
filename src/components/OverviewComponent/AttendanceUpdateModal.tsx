@@ -346,7 +346,7 @@ export default function AttendanceUpdateModal({
                 <span className="text-[16px] text-[#989898]">
                   {selectedTopRight || visibleMonthLabel}
                 </span>
-                <button
+                {/* <button
                   type="button"
                   onClick={refreshVisibleMonth}
                   className="text-[12px] px-2 py-1 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
@@ -359,7 +359,7 @@ export default function AttendanceUpdateModal({
                   className="text-[12px] px-2 py-1 rounded-md border border-gray-300 text-gray-700 hover:bg-gray-50"
                 >
                   Connect Outlook
-                </a>
+                </a> */}
               </div>
             </div>
             <div
@@ -646,18 +646,12 @@ function MonthSection({
             c.inMonth && (status === "W" || (!status && c.date.getDay() === 0));
           return (
             <button
-              type="button"
               key={idx}
               onClick={() => {
                 onSelectDay(c.date, status);
                 const k = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
                 setOpenDayKey((prev) => (prev === k ? null : k));
               }}
-              onMouseEnter={() => {
-                const k = `${c.date.getFullYear()}-${String(c.date.getMonth() + 1).padStart(2, "0")}-${String(c.date.getDate()).padStart(2, "0")}`;
-                setHoverDayKey(k);
-              }}
-              onMouseLeave={() => setHoverDayKey(null)}
               className={`relative w-full aspect-square border transition ${
                 c.inMonth
                   ? "bg-white border-gray-200"
