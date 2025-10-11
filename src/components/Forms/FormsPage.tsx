@@ -85,9 +85,9 @@ export default function FormsPage() {
   return (
     <div className="flex-1 bg-[#F5F5F5]">
       <div className="px-6 py-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 ">
           <div className="w-[260px] bg-white rounded-xl border shadow-sm relative">
-            <div className="h-[120px] bg-gray-50 relative rounded-t-xl overflow-hidden">
+            <div className="h-[120px] bg-gray-100 relative rounded-t-xl overflow-hidden">
               <img src="/svgs/forms-banner.svg" alt="Form Banner" className="w-full h-full object-cover" onError={(e: any) => { e.currentTarget.style.display = 'none'; }} />
               <img src="/svgs/mmlogo.svg" alt="megamind" className="absolute left-3 top-3 h-4" />
             </div>

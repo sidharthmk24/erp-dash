@@ -31,7 +31,7 @@ export default function CollaborationsPage() {
   return (  
     <div className="flex-1 bg-white items-center">
       <div className="px-6 py-4">
-        <div className="bg-white rounded-xl border shadow-sm px-4">
+        <div className="bg-white   ">
           {/* 8-column grid: S.No | Name | Start | End | Applications | Shortlisted | Hired | Action */}
           <div className="grid grid-cols-9 px-4 py-3 font-medium text-[16px] text-[#989898] border-b-2 border-[#989898]/40 items-center ">
             <div className="col-span-1">S. No.</div>

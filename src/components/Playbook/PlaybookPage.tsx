@@ -9,7 +9,7 @@ type PlayItem = {
   effectiveOn: string; // e.g., "20 Sep 2025"
 };
 
-const items: PlayItem[] = [
+const initialItems: PlayItem[] = [
   {
     title: "About Megamind",
     lastUpdated: "05 Sep 2025",
@@ -84,10 +84,13 @@ function UpdateButton({
 
 export default function PlaybookPage() {
   const [modalContextLabel, setModalContextLabel] = useState<string>("");
+  const [items, setItems] = useState<PlayItem[]>(initialItems);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   // Function to open the modal and set the context label
-  const handleOpenModal = (label: string) => {
+  const handleOpenModal = (label: string, index: number | null) => {
     setModalContextLabel(label);
+    setSelectedIndex(index);
     setOpen(true);
   };
 
@@ -98,12 +101,20 @@ export default function PlaybookPage() {
   };
 
   const headerLabel = "Make Addition to Team Playbook";
-   const subLabel= "Update Playbook";
+  const subLabel= "Update Playbook";
 
   const [open, setOpen] = useState(false);
+  const formatToday = () => {
+    const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] as const;
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, "0");
+    const mon = MONTHS[d.getMonth()];
+    const yyyy = d.getFullYear();
+    return `${dd} ${mon} ${yyyy}`;
+  };
   // Listen for header trigger to open the same modal
   useEffect(() => {
-    const onExternalOpen = () => handleOpenModal(headerLabel);
+    const onExternalOpen = () => handleOpenModal(headerLabel, null);
     if (typeof window !== "undefined") {
       window.addEventListener("playbook-open-update", onExternalOpen as EventListener);
     }
@@ -158,7 +169,7 @@ export default function PlaybookPage() {
                   {it.effectiveOn}
                 </span>
               </div>
-              <UpdateButton label={subLabel} onClick={() => handleOpenModal(subLabel)} />
+              <UpdateButton label={subLabel} onClick={() => handleOpenModal(subLabel, idx)} />
             </div>
           </div>
         ))}
@@ -167,7 +178,31 @@ export default function PlaybookPage() {
       <PlaybookModal
         open={open}
         onClose={handleCloseModal}
-        buttonLabel={modalContextLabel} // The new prop to pass the label
+        buttonLabel={modalContextLabel}
+        selectedTitle={selectedIndex !== null ? items[selectedIndex]?.title : undefined}
+        selectedEffectiveOn={selectedIndex !== null ? items[selectedIndex]?.effectiveOn : undefined}
+        onSave={(updated) => {
+          setItems((prev) => {
+            if (selectedIndex === null) {
+              // Add new item
+              const newItem: PlayItem = {
+                title: updated.title || "Untitled Policy",
+                lastUpdated: formatToday(),
+                effectiveOn: updated.effectiveOn || formatToday(),
+              };
+              return [newItem, ...prev];
+            }
+            // Update existing
+            const next = [...prev];
+            next[selectedIndex] = {
+              ...next[selectedIndex],
+              title: updated.title,
+              effectiveOn: updated.effectiveOn,
+              lastUpdated: formatToday(),
+            };
+            return next;
+          });
+        }}
       />
     </div>
   );

@@ -4,14 +4,19 @@ import React from "react";
 type PlaybookModalProps = {
   open: boolean;
   onClose: () => void;
-  buttonLabel: string; // Add this prop
-  // ... other props
+  buttonLabel: string;
+  selectedTitle?: string;
+  selectedEffectiveOn?: string; // "dd Mon yyyy"
+  onSave?: (updated: { title: string; effectiveOn: string }) => void; // effectiveOn in "dd Mon yyyy"
 };
 
 export default function PlaybookModal({
   open,
   onClose,
   buttonLabel,
+  selectedTitle,
+  selectedEffectiveOn,
+  onSave,
 }: PlaybookModalProps) {
   // prevent background scroll when modal is open
   React.useEffect(() => {
@@ -29,7 +34,7 @@ export default function PlaybookModal({
 
   // form state & file upload
   const [policyName, setPolicyName] = React.useState<string>("");
-  const [effectiveDate, setEffectiveDate] = React.useState<string>("");
+  const [effectiveDate, setEffectiveDate] = React.useState<string>(""); // "dd/mm/yyyy"
   const [selectedFile, setSelectedFile] = React.useState<File | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
@@ -42,6 +47,34 @@ export default function PlaybookModal({
     if (f) setSelectedFile(f);
   };
 
+  // Month helpers
+  const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"] as const;
+  const monToNum = (mon: string) => {
+    const idx = MONTHS.findIndex((m) => m.toLowerCase() === mon.toLowerCase());
+    return idx >= 0 ? String(idx + 1).padStart(2, "0") : "";
+  };
+  const numToMon = (num: string) => {
+    const n = parseInt(num, 10);
+    return MONTHS[n - 1] ?? "";
+  };
+
+  const monDateToSlash = (val?: string) => {
+    // "dd Mon yyyy" -> "dd/mm/yyyy"
+    if (!val) return "";
+    const parts = val.trim().split(/\s+/); // [dd, Mon, yyyy]
+    if (parts.length !== 3) return "";
+    const [dd, mon, yyyy] = parts;
+    const mm = monToNum(mon);
+    return dd && mm && yyyy ? `${dd}/${mm}/${yyyy}` : "";
+  };
+  const slashToMonDate = (val: string) => {
+    // "dd/mm/yyyy" -> "dd Mon yyyy"
+    const [dd, mm, yyyy] = val.split("/");
+    if (!dd || !mm || !yyyy) return "";
+    const mon = numToMon(mm);
+    return mon ? `${dd} ${mon} ${yyyy}` : "";
+  };
+
   // format input into dd/mm/yyyy as the user types
   const formatDateInput = (raw: string) => {
     const digits = raw.replace(/\D/g, "").slice(0, 8); // ddmmyyyy
@@ -50,17 +83,19 @@ export default function PlaybookModal({
     return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
   };
 
+  // Prefill from selected card when opening
+  React.useEffect(() => {
+    if (!open) return;
+    setPolicyName(selectedTitle || "");
+    const converted = monDateToSlash(selectedEffectiveOn);
+    setEffectiveDate(converted);
+  }, [open, selectedTitle, selectedEffectiveOn]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const fd = new FormData();
-    fd.append("policyName", policyName);
-    fd.append("effectiveDate", effectiveDate);
-    fd.append("notifyTeam", notifyTeam ? "1" : "0");
-    if (selectedFile) fd.append("file", selectedFile, selectedFile.name);
-    // For now, log entries (replace with fetch to upload endpoint when ready)
-    // eslint-disable-next-line no-console
-    for (const pair of fd.entries()) console.log(pair[0], pair[1]);
-    alert("Form prepared. Check console for FormData entries.");
+    // convert back to "dd Mon yyyy"
+    const effectiveOn = slashToMonDate(effectiveDate);
+    onSave?.({ title: policyName || "", effectiveOn });
     onClose();
   };
 

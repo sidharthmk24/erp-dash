@@ -511,7 +511,7 @@ export const people: Person[] = [
     role: "QA Engineer",
     birthday: "16 Oct 1996",
     phone: "+91 98456 88990",
-    email: "janesh@megamind.studio",
+    email: "janesh@megamind.studio",  
     blood: "AB+ve",
     tenure: "3 Y 06M",
     gender: "Male",
