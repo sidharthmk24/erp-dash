@@ -11,11 +11,15 @@ export default function CalendarCreateModal({
   date,
   onClose,
   onPublish,
+  editMode = false,
+  initialTitle,
 }: {
   open: boolean;
   date: Date;
   onClose: () => void;
   onPublish?: (payload: any) => void;
+  editMode?: boolean;
+  initialTitle?: string;
 }) {
   const [title, setTitle] = React.useState("");
   const [tab, setTab] = React.useState<TabKey>("Team Holiday");
@@ -39,11 +43,31 @@ export default function CalendarCreateModal({
   );
   const [openNotifyMenu, setOpenNotifyMenu] = React.useState(false);
   const [showNotifyCTA, setShowNotifyCTA] = React.useState(false);
+  // edit-mode specific notify-all checkbox
+  const [notifyAllChange, setNotifyAllChange] = React.useState(false);
 
-  // time input state (numeric-only HHMM) and meridiem
-  const [timeDigits, setTimeDigits] = React.useState(""); // up to 4 digits HHMM
-  const [timeValid, setTimeValid] = React.useState(true);
-  const [meridiem, setMeridiem] = React.useState<"am" | "pm">("am");
+  // subtitle and icon under the title
+  const [subtitleText, setSubtitleText] = React.useState("");
+  const [subtitleIconPath, setSubtitleIconPath] = React.useState<string | undefined>(undefined);
+  const [openSubtitleIconMenu, setOpenSubtitleIconMenu] = React.useState(false);
+  const eventIconOptions: { label: string; path: string }[] = [
+    { label: "Building", path: "/svgs/events/building.svg" },
+    { label: "Bell", path: "/svgs/events/bell.svg" },
+    { label: "Star", path: "/svgs/events/star.svg" },
+  ];
+
+  // time input state (numeric-only HHMM) and meridiem - separate for start and end
+  const [timeDigitsFrom, setTimeDigitsFrom] = React.useState(""); // up to 4 digits HHMM
+  const [timeDigitsTo, setTimeDigitsTo] = React.useState(""); // up to 4 digits HHMM
+  const [timeValidFrom, setTimeValidFrom] = React.useState(true);
+  const [timeValidTo, setTimeValidTo] = React.useState(true);
+  const [fromMeridiem, setFromMeridiem] = React.useState<"am" | "pm">("am");
+  const [toMeridiem, setToMeridiem] = React.useState<"am" | "pm">("am");
+  const [publishedByHR, setPublishedByHR] = React.useState(false);
+
+
+  // location state (persist value between edit/view)
+  const [location, setLocation] = React.useState("");
 
   // helpers for assignee avatar/initials list rendering
   const getInitials = (n: string) =>
@@ -84,12 +108,24 @@ export default function CalendarCreateModal({
       setShowNotifyPanel(false);
       setOpenNotifyMenu(false);
       setShowNotifyCTA(false);
-      // reset time input and meridiem
-      setTimeDigits("");
-      setTimeValid(true);
-      setMeridiem("am");
+      setSubtitleText("");
+      setSubtitleIconPath(undefined);
+      // reset time inputs and meridiem
+      setTimeDigitsFrom("");
+      setTimeDigitsTo("");
+      setTimeValidFrom(true);
+      setTimeValidTo(true);
+      setFromMeridiem("am");
+      setToMeridiem("am");
+      setLocation("");
+      setNotifyAllChange(false);
+    } else {
+      // when opening in edit mode, prefill title if provided
+      if (editMode && initialTitle) {
+        setTitle(initialTitle);
+      }
     }
-  }, [open]);
+  }, [open, editMode, initialTitle]);
 
   // Prevent background scroll when modal is open
   React.useEffect(() => {
@@ -111,7 +147,12 @@ export default function CalendarCreateModal({
   });
 
   // Helpers to format and validate time based on digits
-  const formatTimeFromDigits = (d: string) => {
+  const formatFromTimeFromDigits = (d: string) => {
+    const digits = (d || "").replace(/\D/g, "").slice(0, 4);
+    if (digits.length <= 2) return digits; // show hours as typed
+    return `${digits.slice(0, 2)}:${digits.slice(2)}`; // HH:MM when >=3 digits
+  };
+  const formatToTimeFromDigits = (d: string) => {
     const digits = (d || "").replace(/\D/g, "").slice(0, 4);
     if (digits.length <= 2) return digits; // show hours as typed
     return `${digits.slice(0, 2)}:${digits.slice(2)}`; // HH:MM when >=3 digits
@@ -128,11 +169,32 @@ export default function CalendarCreateModal({
     return true;
   };
 
-  const publish = () => {
-    const timeForPayload = timeValid && timeDigits.length === 4
-      ? `${formatTimeFromDigits(timeDigits)} ${meridiem}`
+  // Build a human-readable time string for display when not editing
+  const getTimeDisplay = () => {
+    const fromOk = timeValidFrom && timeDigitsFrom.length === 4;
+    const toOk = timeValidTo && timeDigitsTo.length === 4;
+    if (!fromOk && !toOk) return "";
+    const fromStr = fromOk
+      ? `${formatFromTimeFromDigits(timeDigitsFrom)} ${fromMeridiem}`
       : "";
-    const payload = {
+    const toStr = toOk
+      ? `${formatToTimeFromDigits(timeDigitsTo)} ${toMeridiem}`
+      : "";
+    return fromOk && toOk ? `${fromStr} - ${toStr}` : fromStr || toStr;
+  };
+
+  const publish = () => {
+    const fromOk = timeValidFrom && timeDigitsFrom.length === 4;
+    const toOk = timeValidTo && timeDigitsTo.length === 4;
+    const fromStr = fromOk
+      ? `${formatFromTimeFromDigits(timeDigitsFrom)} ${fromMeridiem}`
+      : "";
+    const toStr = toOk
+      ? `${formatToTimeFromDigits(timeDigitsTo)} ${toMeridiem}`
+      : "";
+    const timeForPayload =
+      fromOk || toOk ? `${fromStr}${fromOk && toOk ? " - " : ""}${toStr}` : "";
+    const payload: any = {
       title,
       tab,
       holidayType,
@@ -140,8 +202,20 @@ export default function CalendarCreateModal({
       desc,
       assignees,
       time: timeForPayload,
+      subtitle: subtitleText,
+      iconPath: subtitleIconPath,
+      location,
       date,
+      editMode,
+      notifyAllChange,
     };
+
+    // only set publishedBy / notifyText when user has opted to publish by HR
+    if (publishedByHR) {
+      payload.publishedBy = "HR Team";
+      // include notifyValue if user selected one
+      if (notifyValue) payload.notifyText = notifyValue;
+    }
     onPublish?.(payload);
     onClose();
   };
@@ -181,6 +255,55 @@ export default function CalendarCreateModal({
             placeholder="Add Tittle"
             className="w-full text-[24px] md:text-[28px] font-medium text-[#202020] tracking-wide placeholder:text-[#000000] outline-none border-b-2 border-[#F43F46] pb-1"
           />
+
+          {/* Subtitle + Icon */}
+          <div className="mt-3 flex items-center gap-3">
+            {/* Custom Icon dropdown showing icons, not names */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenSubtitleIconMenu((o) => !o)}
+                className="inline-flex items-center gap-2 bg-[#F6F6F6] text-sm text-[#505050] px-3 py-2 rounded-md border border-transparent hover:border-[#F43F46]"
+                aria-haspopup="listbox"
+                aria-expanded={openSubtitleIconMenu}
+              >
+                {subtitleIconPath ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={subtitleIconPath} alt="icon" className="h-4 w-4" />
+                ) : (
+                  <span className="text-[#838383]">Select icon</span>
+                )}
+                <ChevronDownIcon className="h-4 w-4 text-[#838383]" />
+              </button>
+              {openSubtitleIconMenu && (
+                <div className="absolute z-10 mt-1 w-36 rounded-md border bg-white shadow-md p-2 grid grid-cols-4 gap-2">
+                  {eventIconOptions.map((opt) => (
+                    <button
+                      key={opt.path}
+                      type="button"
+                      className={`h-8 w-8 inline-flex items-center justify-center rounded hover:bg-gray-100 ${
+                        subtitleIconPath === opt.path ? "ring-1 ring-[#F43F46]" : ""
+                      }`}
+                      onClick={() => {
+                        setSubtitleIconPath(opt.path);
+                        setOpenSubtitleIconMenu(false);
+                      }}
+                      aria-label={opt.label}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={opt.path} alt={opt.label} className="h-5 w-5" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <input
+              value={subtitleText}
+              onChange={(e) => setSubtitleText(e.target.value)}
+              placeholder="Add subtitle..."
+              className="flex-1 bg-[#F6F6F6] text-sm text-[#505050] px-3 py-2 rounded-md border border-transparent focus:border-[#F43F46]"
+            />
+          </div>
 
           {/* Tabs */}
           <div className="mt-6 ">
@@ -456,7 +579,9 @@ export default function CalendarCreateModal({
                       className="text-[18px] text-[#838383]"
                       onClick={() => setEditingAssignees(true)}
                     >
-                      Add to Chosen Calendars
+                      {assignees.length > 0
+                        ? assignees.join(", ")
+                        : "Add to Chosen Calendars"}
                     </button>
                     <InfoButton
                       tooltip="Only selected members will see this event"
@@ -479,7 +604,7 @@ export default function CalendarCreateModal({
                     />
                     {editingTime ? (
                       <div
-                        className="w-full md:w-3/4 rounded-md"
+                        className="w-full md:w-3/4 rounded-md flex items-center gap-2"
                         onBlur={(e) => {
                           if (
                             !e.currentTarget.contains(e.relatedTarget as Node)
@@ -488,14 +613,14 @@ export default function CalendarCreateModal({
                         }}
                         tabIndex={-1}
                       >
-                        <div className="relative inline-block w-full">
+                        <div className="relative inline-block  mr-4">
                           <input
                             autoFocus
                             type="text"
                             inputMode="numeric"
                             pattern="[0-9]*"
                             placeholder="00:00"
-                            value={formatTimeFromDigits(timeDigits)}
+                            value={formatFromTimeFromDigits(timeDigitsFrom)}
                             onKeyDown={(e) => {
                               const allowed = [
                                 "Backspace",
@@ -510,25 +635,87 @@ export default function CalendarCreateModal({
                               }
                             }}
                             onChange={(e) => {
-                              const digits = e.target.value.replace(/\D/g, "").slice(0, 4);
-                              setTimeDigits(digits);
-                              setTimeValid(digits.length < 4 ? true : validateTimeDigits12h(digits));
+                              const digits = e.target.value
+                                .replace(/\D/g, "")
+                                .slice(0, 4);
+                              setTimeDigitsFrom(digits);
+                              setTimeValidFrom(
+                                digits.length < 4
+                                  ? true
+                                  : validateTimeDigits12h(digits)
+                              );
                             }}
                             className={`w-full outline-none bg-[#F6F6F6] text-sm placeholder:text-gray-400 text-[#505050] pl-3 pr-12 py-2 rounded-md border-b-2 ${
-                              timeValid ? "border-transparent focus:border-[#F43F46]" : "border-red-400 focus:border-red-500"
+                              timeValidFrom
+                                ? "border-transparent focus:border-[#F43F46]"
+                                : "border-red-400 focus:border-red-500"
                             }`}
                           />
                           <button
                             type="button"
-                            onClick={() => setMeridiem((m) => (m === "am" ? "pm" : "am"))}
+                            onClick={() =>
+                              setFromMeridiem((m) => (m === "am" ? "pm" : "am"))
+                            }
                             className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-sm text-[#505050] bg-transparent border-none focus:outline-none"
                             aria-label="Toggle AM/PM"
                           >
-                            {meridiem.toUpperCase()}
+                            {fromMeridiem.toUpperCase()}
                           </button>
                         </div>
-                        {!timeValid && (
-                          <div className="mt-1 text-xs text-red-500">Enter a valid 12-hour time like 09:30 with AM/PM.</div>
+                        <h3 className="mr-3 text-[#202020] ">To</h3>
+                        <div className="relative inline-block ">
+                          <input
+                            autoFocus
+                            type="text"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            placeholder="00:00"
+                            value={formatToTimeFromDigits(timeDigitsTo)}
+                            onKeyDown={(e) => {
+                              const allowed = [
+                                "Backspace",
+                                "Delete",
+                                "ArrowLeft",
+                                "ArrowRight",
+                                "Tab",
+                              ];
+                              if (allowed.includes(e.key)) return;
+                              if (!/^[0-9]$/.test(e.key)) {
+                                e.preventDefault();
+                              }
+                            }}
+                            onChange={(e) => {
+                              const digits = e.target.value
+                                .replace(/\D/g, "")
+                                .slice(0, 4);
+                              setTimeDigitsTo(digits);
+                              setTimeValidTo(
+                                digits.length < 4
+                                  ? true
+                                  : validateTimeDigits12h(digits)
+                              );
+                            }}
+                            className={`w-full outline-none bg-[#F6F6F6] text-sm placeholder:text-gray-400 text-[#505050] pl-3 pr-12 py-2 rounded-md border-b-2 ${
+                              timeValidTo
+                                ? "border-transparent focus:border-[#F43F46]"
+                                : "border-red-400 focus:border-red-500"
+                            }`}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setToMeridiem((m) => (m === "am" ? "pm" : "am"))
+                            }
+                            className="absolute right-2 top-1/2 -translate-y-1/2 px-2 py-1 text-sm text-[#505050] bg-transparent border-none focus:outline-none"
+                            aria-label="Toggle AM/PM"
+                          >
+                            {toMeridiem.toUpperCase()}
+                          </button>
+                        </div>
+                        {(!timeValidFrom || !timeValidTo) && (
+                          <div className="mt-1 text-xs text-red-500">
+                            Enter a valid 12-hour time like 09:30 with AM/PM.
+                          </div>
                         )}
                       </div>
                     ) : (
@@ -538,7 +725,7 @@ export default function CalendarCreateModal({
                           className="text-[18px] text-[#838383]"
                           onClick={() => setEditingTime(true)}
                         >
-                          Add Time
+                          {getTimeDisplay() || "Add Time"}
                         </button>
                       </div>
                     )}
@@ -567,6 +754,8 @@ export default function CalendarCreateModal({
                           autoFocus
                           type="text"
                           placeholder="Add location..."
+                          value={location}
+                          onChange={(e) => setLocation(e.target.value)}
                           className="w-full outline-none bg-[#F6F6F6] text-sm placeholder:text-gray-400 text-[#505050] px-3 py-2 rounded-md border-b-2 border-transparent focus:border-[#F43F46]"
                         />
                       </div>
@@ -577,7 +766,7 @@ export default function CalendarCreateModal({
                           className="text-[18px] text-[#838383]"
                           onClick={() => setEditingLocation(true)}
                         >
-                          Add Location
+                          {location || "Add Location"}
                         </button>
                       </div>
                     )}
@@ -620,15 +809,16 @@ export default function CalendarCreateModal({
                       className="text-[18px] text-[#838383] "
                       onClick={() => setEditingDesc(true)}
                     >
-                      Add Description
+                      {desc ? desc : "Add Description"}
                     </button>
                   </div>
                 )}
               </div>
             </div>
-
             {/* Visibility note */}
-            <div className="relative px-10 grid grid-cols-[24px_1fr] items-center gap-5 mb-2">
+            <div className=" flex justify-between items-center ">
+
+                 <div className="relative px-10 grid grid-cols-[24px_1fr] items-center gap-5 mb-2">
               <img className="h-5 w-5" src="/svgs/publishedByIcon.svg" alt="" />
               <div>
                 <button
@@ -636,8 +826,9 @@ export default function CalendarCreateModal({
                   onClick={() => {
                     setShowNotifyCTA((s) => !s);
                     setShowNotifyPanel(false);
+                    setPublishedByHR((prev) => !prev)
                   }}
-                  className="text-left text-[#838383] text-[18px] hover:text-[#6a6a6a]"
+                  className={`text-left ${publishedByHR?'text-[#e7e7e7]':'text-[#838383]'} text-[18px] hover:text-[#c2bdbd]`}
                 >
                   Published by HR Team
                 </button>
@@ -645,85 +836,104 @@ export default function CalendarCreateModal({
                 <span className="text-[#a5a5a586] text-[14px]">
                   Default visibility | HR Only at Time of Addition
                 </span>
+              </div>
+              {showNotifyCTA && !showNotifyPanel && (
+                <div className="mt-3 w-80   flex items-center gap-2">
+                  <img
+                    src="/svgs/bellIcon.svg"
+                    alt=""
+                    className="h-5 w-5 mt-1"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNotifyPanel(true)}
+                    className="text-[15px]    text-[#F43F46] hover:text-[#821A1E] "
+                  >
+                    Add Notification
+                  </button>
                 </div>
-                {showNotifyCTA && !showNotifyPanel && (
-                  <div className="mt-3 flex items-center gap-2">
-                     <img src="/svgs/bellIcon.svg" alt="" className="h-5 w-5 mt-1" />
-                    <button
-                      type="button"
-                      onClick={() => setShowNotifyPanel(true)}
-                      className="text-[15px] text-[#F43F46] hover:text-[#821A1E] inline-block"
-                    >
-                      Add Notification
-                    </button>
-                  </div>
-                )}
- 
+              )}
 
-                {showNotifyPanel && (
-                  <div className="mt-3 w-full ">
-                    <div className="flex items-center gap-2">
-                      <img src="/svgs/bellIcon.svg" alt="" className="h-5 w-5 mt-1" />
-                      <div className="relative flex-1 md:w-1/2">
-                        <button
-                          type="button"
-                          onClick={() => setOpenNotifyMenu((o) => !o)}
-                          className="w-full text-left bg-[#F6F6F6] text-[#505050] px-3 py-2 rounded-md border-b-2 border-transparent focus:outline-none focus:border-[#F43F46] inline-flex items-center justify-between"
-                        >
-                          <span className="truncate">{notifyValue}</span>
-                          <ChevronDownIcon className="h-4 w-4 text-[#838383]" />
-                        </button>
-                        {openNotifyMenu && (
-                          <div
-                            className="absolute max-h-48 overflow-y-auto left-0 right-0 mt-1 rounded-md border bg-white shadow-md z-[60]"
-                          >
-                            {[
-                              "The Day before at 04:00pm",
-                              "The Day before at 06:00pm",
-                              "The Day of at 09:00am",
-                              "The Day of at 12:00pm",
-                              "The Day of at 04:00pm",
-                              "The Day of at 06:00pm",
-                              "The Day of at 08:00pm",
-                              "The Day of at 10:00pm",
-                            ].map((opt) => (
-                              <button
-                                key={opt}
-                                className={`block w-full text-left px-3 py-2 text-sm hover:bg-gray-50 ${
-                                  notifyValue === opt
-                                    ? "text-[#821A1E]"
-                                    : "text-[#838383]"
-                                }`}
-                                onClick={() => {
-                                  setNotifyValue(opt);
-                                  setOpenNotifyMenu(false);
-                                }}
-                              >
-                                {opt}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+              {showNotifyPanel && (
+                <div className="mt-3 w-full ">
+                  <div className="flex items-center gap-2">
+                    <img
+                      src="/svgs/bellIcon.svg"
+                      alt=""
+                      className="h-5 w-5 mt-1"
+                    />
+                    <div className="relative flex-1 ">
                       <button
                         type="button"
-                        aria-label="Remove notification"
-                        className="text-[#838383] hover:text-[#5a5a5a]"
-                        onClick={() => setShowNotifyPanel(false)}
+                        onClick={() => setOpenNotifyMenu((o) => !o)}
+                        className="w-full text-left bg-[#F6F6F6] text-[#505050] px-3 py-2 rounded-md border-b-2 border-transparent focus:outline-none focus:border-[#F43F46] inline-flex items-center justify-between"
                       >
-                        ✕
+                        <span className="truncate">{notifyValue}</span>
+                        <ChevronDownIcon className="h-4 w-4 text-[#838383]" />
                       </button>
+                      {openNotifyMenu && (
+                        <div className="absolute max-h-48 overflow-y-auto left-0 right-0 mt-1 rounded-md border bg-white shadow-md z-[60]">
+                          {[
+                            "The Day before at 04:00pm",
+                            "The Day before at 06:00pm",
+                            "The Day of at 09:00am",
+                            "The Day of at 12:00pm",
+                            "The Day of at 04:00pm",
+                            "The Day of at 06:00pm",
+                            "The Day of at 08:00pm",
+                            "The Day of at 10:00pm",
+                          ].map((opt) => (
+                            <button
+                              key={opt}
+                              className={`block w-full text-left px-3 py-2 text-sm hover:bg-gray-50 ${
+                                notifyValue === opt
+                                  ? "text-[#821A1E]"
+                                  : "text-[#838383]"
+                              }`}
+                              onClick={() => {
+                                setNotifyValue(opt);
+                                setOpenNotifyMenu(false);
+                              }}
+                            >
+                              {opt}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
+                    <button
+                      type="button"
+                      aria-label="Remove notification"
+                      className="text-[#838383] hover:text-[#5a5a5a]"
+                      onClick={() => setShowNotifyPanel(false)}
+                    >
+                      ✕
+                    </button>
                   </div>
-                )}
-              
+                </div>
+              )}
             </div>
-
-            
+            <div
+              className="h-6 w-6 rounded-full flex-shrink-0 mx-12"
+              style={{ backgroundColor: tabColors[tab] }}
+            />
           </div>
+            </div>
+         
 
           {/* Footer */}
-          <div className="flex items-center justify-end gap-3 pt-16">
+          <div className={`flex items-center gap-6 pt-16 ${editMode ? "justify-between" : "justify-end"}`}>
+            {editMode && (
+              <label className="flex items-center gap-2 text-[16px] text-[#838383] select-none">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 border border-[#838383]  accent-[#838383]"
+                  checked={notifyAllChange}
+                  onChange={(e) => setNotifyAllChange(e.target.checked)}
+                />
+                <span>Notify All team members of the change made</span>
+              </label>
+            )}
             <button
               className="px-10 py-4 rounded-full text-sm bg-[#F43F46] text-white"
               onClick={publish}

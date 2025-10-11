@@ -7,8 +7,9 @@ const navItems = [
   { label: "Calendar", iconSrc: "/svgs/calender.svg", href: "#calendar" },
   { label: "Playbook", iconSrc: "/svgs/playbook.svg", href: "#playbook" },
   { label: "Forms", iconSrc: "/svgs/forms.svg", href: "#forms" },
-  { label: "Leaves", iconSrc: "/svgs/leaves.svg", href: "#leaves" },
-  { label: "Collaborations", iconSrc: "/svgs/collab.svg", href: "#collaborations" },
+   { label: "Collaborations", iconSrc: "/svgs/collab.svg", href: "#collaborations" },
+  { label: "Credentials", iconSrc: "/svgs/lockIcon.svg", href: "#leaves" },
+ 
 ];
 
 export default function Sidebar({

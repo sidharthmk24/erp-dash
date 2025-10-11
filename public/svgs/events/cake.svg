@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a1.5 1.5 0 0 1 1 2.598V7h-2V4.598A1.5 1.5 0 0 1 12 2ZM4 11a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2H4v-2Zm-1 4h18v5H3v-5Z"/></svg>
+<svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M10.9302 11.3633L7.93397 3.57313L3.14003 8.36707L10.9302 11.3633Z" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.9314 8.76678L8.33343 10.3647" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9.26562 7.03543L6.60232 9.69873" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8.59985 5.30409L4.87123 9.03271" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M2.93408 5.76318C1.73559 4.56471 1.13633 5.16395 1.13633 5.16395" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M5.33081 3.36621C4.13234 2.16774 4.73157 1.56848 4.73157 1.56848" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M0.93005 1.3634L2.72778 3.16113" stroke="#35C799" stroke-miterlimit="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M3.8328 4.86465C3.99829 5.03014 4.26657 5.03014 4.43204 4.86465C4.59752 4.69917 4.59752 4.43088 4.43204 4.26542C4.26657 4.09993 3.99829 4.09993 3.8328 4.26542C3.66731 4.43088 3.66731 4.69917 3.8328 4.86465Z" fill="#35C799"/>
+<path d="M6.22977 2.46768C6.39526 2.63317 6.66354 2.63317 6.82901 2.46768C6.9945 2.30219 6.9945 2.03391 6.82901 1.86844C6.66354 1.70296 6.39526 1.70296 6.22977 1.86844C6.06428 2.03391 6.06428 2.30219 6.22977 2.46768Z" fill="#35C799"/>
+<path d="M1.43583 7.26163C1.60131 7.42711 1.8696 7.42711 2.03506 7.26163C2.20055 7.09616 2.20055 6.82786 2.03506 6.66239C1.8696 6.4969 1.60131 6.4969 1.43583 6.66239C1.27034 6.82786 1.27034 7.09616 1.43583 7.26163Z" fill="#35C799"/>
+</svg>

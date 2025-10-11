@@ -14,7 +14,7 @@ export default function InfoButton({
   style2 = "top-full -mt-[5px]",
 }: InfoButtonProps) {
   return (
-    <div className="group relative inline-flex">
+    <div className="group/info relative inline-flex">
       <button
         className="inline-flex h-6 w-6 items-center justify-center rounded-full text-[#a3a3a3] hover:text-gray-700 hover:bg-gray-100 transition"
         aria-label="Info"
@@ -25,7 +25,7 @@ export default function InfoButton({
 
       {/* Tooltip */}
       <div
-        className={`pointer-events-none absolute ${style1} left-1/2 z-30 -translate-x-1/2 scale-95 whitespace-nowrap rounded-md bg-[#1f1f1f] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 group-hover:opacity-100 group-hover:scale-100`}
+        className={`pointer-events-none absolute ${style1} left-1/2 z-30 -translate-x-1/2 scale-95 whitespace-nowrap rounded-md bg-[#1f1f1f] px-3 py-1.5 text-[11px] font-medium text-white opacity-0 shadow-lg transition-all duration-150 group-hover/info:opacity-100 group-hover/info:scale-100`}
         role="tooltip"
       >
         {tooltip}

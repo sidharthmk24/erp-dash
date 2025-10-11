@@ -50,16 +50,34 @@ export default function CalendarPage() {
   const [selectedDate, setSelectedDate] = React.useState<Date>(new Date());
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createDate, setCreateDate] = React.useState<Date | null>(null);
+  // dynamic events created via the modal
+  const [dynamicEvents, setDynamicEvents] = React.useState<CalendarEvent[]>([]);
+  // edit mode state for opening modal from ReminderCard edit icon
+  const [editMode, setEditMode] = React.useState(false);
+  const [editInitialTitle, setEditInitialTitle] = React.useState<string | undefined>(undefined);
+  const [editingEventId, setEditingEventId] = React.useState<string | null>(null);
 
   const today = new Date();
 
-  // Load events for the current visible month
-  const monthEvents = React.useMemo<CalendarEvent[]>(() => getMonthEvents(cursor.getFullYear(), cursor.getMonth()), [cursor]);
+  // Load events for the current visible month (static) and merge with dynamic ones
+  const monthEventsStatic = React.useMemo<CalendarEvent[]>(
+    () => getMonthEvents(cursor.getFullYear(), cursor.getMonth()),
+    [cursor]
+  );
+  const monthEventsCombined = React.useMemo<CalendarEvent[]>(() => {
+    const inView = dynamicEvents.filter(
+      (e) => e.date.getFullYear() === cursor.getFullYear() && e.date.getMonth() === cursor.getMonth()
+    );
+    const dynamicIds = new Set(inView.map((e) => e.id));
+    const staticFiltered = monthEventsStatic.filter((e) => !dynamicIds.has(e.id));
+    return [...staticFiltered, ...inView];
+  }, [monthEventsStatic, dynamicEvents, cursor]);
   const eventsForDate = (d: Date) =>
-    monthEvents.filter((e) =>
-      e.date.getFullYear() === d.getFullYear() &&
-      e.date.getMonth() === d.getMonth() &&
-      e.date.getDate() === d.getDate()
+    monthEventsCombined.filter(
+      (e) =>
+        e.date.getFullYear() === d.getFullYear() &&
+        e.date.getMonth() === d.getMonth() &&
+        e.date.getDate() === d.getDate()
     );
 
 
@@ -142,34 +160,30 @@ export default function CalendarPage() {
               <div
                 key={idx}
                 onClick={() => {
+                  if (!inThisMonth) return;
                   setSelectedDate(date);
                 }}
-                className={`group h-[179px] border-b border-r last:border-r-0 relative p-2 cursor-pointer ${
-                  inThisMonth ? "bg-white" : "bg-gray-50"
+                className={`group h-[179px] border-b border-r last:border-r-0 relative p-2 ${
+                  inThisMonth ? "cursor-pointer bg-white" : "cursor-default bg-gray-50"
                 }`}
                 style={{ borderColor: "#eee" }}
               >
                 {/* Bottom-right: hover plus and date */}
-                <div
-                  className="absolute bottom-2 right-2 flex items-center gap-1"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCreateDate(date);
-                    setCreateOpen(true);
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setCreateDate(date);
-                      setCreateOpen(true);
-                    }}
-                    className="z-10 opacity-0 group-hover:opacity-100 transition-opacity"
-                    aria-label="Add event"
-                  >
-                    <img src="/svgs/plusIconRed.svg" alt="Add" className="h-4 w-4" />
-                  </button>
+                <div className="absolute bottom-2 right-2 flex items-center gap-1">
+                  {inThisMonth && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setCreateDate(date);
+                        setCreateOpen(true);
+                      }}
+                      className="z-10 opacity-0 group-hover:opacity-100 transition-opacity"
+                      aria-label="Add event"
+                    >
+                      <img src="/svgs/plusIconRed.svg" alt="Add" className="h-4 w-4" />
+                    </button>
+                  )}
                   <span
                     className={`pointer-events-none text-xs ${inThisMonth ? "text-gray-500" : "text-gray-400"} ${
                       isToday ? "border border-[#F43F46] rounded-[3px] px-1 text-[#F43F46]" : ""
@@ -182,9 +196,25 @@ export default function CalendarPage() {
                   <div className="absolute inset-1 ring-1 ring-[#F43F46]/40 pointer-events-none" />
                 )}
                 {/* Events area */}
-                <div className="absolute inset-x-0 top-2 flex flex-col gap-2 mx-1">
+                <div className="absolute inset-x-0 top-2 bottom-6  flex flex-col gap-2 mx-1">
                   {eventsForDate(date).map((ev) => (
-                    <ReminderCard key={ev.id} ev={ev} side={date.getDay() === 0 ? 'left' : 'right'} />
+                    <ReminderCard
+                      key={ev.id}
+                      ev={ev}
+                      side={date.getDay() === 0 ? 'left' : 'right'}
+                      onEdit={(event) => {
+                        setEditMode(true);
+                        setEditInitialTitle(event.title);
+                        setEditingEventId(event.id);
+                        // ensure this event is editable in dynamic state; add if missing
+                        setDynamicEvents((prev) =>
+                          prev.some((p) => p.id === event.id) ? prev : [...prev, { ...event }]
+                        );
+                        setCreateDate(event.date);
+                        setSelectedDate(event.date);
+                        setCreateOpen(true);
+                      }}
+                    />
                   ))}
                 </div>
               </div>
@@ -227,14 +257,7 @@ export default function CalendarPage() {
                 style={{ borderColor: "#eee" }}
               >
                 {/* Bottom-right: hover plus and date */}
-                <div
-                  className="absolute bottom-2 right-2 flex items-center gap-1"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setCreateDate(date);
-                    setCreateOpen(true);
-                  }}
-                >
+                <div className="absolute bottom-2 right-2 flex items-center gap-1">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -358,10 +381,69 @@ export default function CalendarPage() {
       <CalendarCreateModal
         open={createOpen}
         date={createDate || selectedDate}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          setCreateOpen(false);
+          setEditMode(false);
+          setEditInitialTitle(undefined);
+          setCreateDate(null);
+          setEditingEventId(null);
+        }}
+        editMode={editMode}
+        initialTitle={editInitialTitle}
         onPublish={(payload) => {
-          // TODO: Hook into your backend to save the event
-          console.debug("Publish calendar item", payload);
+          const dt: Date = payload?.date ? new Date(payload.date) : new Date(selectedDate);
+          // Choose some gentle defaults; you can refine colors/icons per tab later
+          const tab = payload?.tab as string | undefined;
+          const defaultsByTab: Record<string, { color: string; accentColor: string; iconPath?: string; iconColor?: string }> = {
+            "Team Holiday": { color: "#F5F1FF", accentColor: "#BFA2FF", iconPath: "/svgs/events/building.svg", iconColor: "#4E4BA9" },
+            "Review Meeting": { color: "#FFF5C1", accentColor: "#FFEB80", iconPath: "/svgs/events/bell.svg", iconColor: "#FD9B00" },
+            "HR Initiatives": { color: "#CFFBFF", accentColor: "#82F4FE", iconPath: "/svgs/events/star.svg", iconColor: "#19C6EC" },
+            "Last Day": { color: "#FEEBEC", accentColor: "#FEB0CD", iconPath: "/svgs/events/bell.svg", iconColor: "#E33939" },
+          };
+          const dflt = tab && defaultsByTab[tab] ? defaultsByTab[tab] : { color: "#EAF2FF", accentColor: "#BBD4FF", iconPath: "/svgs/events/star.svg", iconColor: "#5A7EC5" };
+          if (payload?.editMode && editingEventId) {
+            // update just the edited card
+            setDynamicEvents((prev) =>
+              prev.map((e) =>
+                e.id === editingEventId
+                  ? {
+                      ...e,
+                      date: dt,
+                      title: payload?.title || e.title,
+                      subtitle: payload?.subtitle ?? payload?.time ?? payload?.location ?? e.subtitle,
+                      color: dflt.color,
+                      accentColor: dflt.accentColor,
+                      iconPath: payload?.iconPath ?? dflt.iconPath,
+                      iconColor: dflt.iconColor,
+                      assignees: Array.isArray(payload?.assignees) ? payload.assignees : e.assignees,
+                      publishedBy: e.publishedBy || "HR Team",
+                    }
+                  : e
+              )
+            );
+          } else {
+            // create a new event from the plus button/modal
+            const id = `dyn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+            const newEvent: CalendarEvent = {
+              id,
+              date: dt,
+              title: payload?.title || "Untitled",
+              subtitle: payload?.subtitle ?? payload?.time ?? payload?.location ?? undefined,
+              tone: "solid",
+              color: dflt.color,
+              accentColor: dflt.accentColor,
+              iconPath: payload?.iconPath ?? dflt.iconPath,
+              iconColor: dflt.iconColor,
+              panelType: "editable",
+              assignees: Array.isArray(payload?.assignees) ? payload.assignees : [],
+              publishedBy: "HR Team",
+            };
+            setDynamicEvents((prev) => [...prev, newEvent]);
+          }
+          // reset edit mode after publish
+          setEditMode(false);
+          setEditInitialTitle(undefined);
+          setEditingEventId(null);
         }}
       />
     </div>
