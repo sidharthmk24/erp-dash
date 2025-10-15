@@ -82,11 +82,11 @@ export default function AttendanceUpdateModal({
     try {
       const url = `/api/calendar/events?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`;
       const res = await fetch(url);
-      if (res.status === 401) {
-        console.warn("Not authenticated with Microsoft. Redirecting to login...");
-        window.location.href = "/api/auth/login";
-        return;
-      }
+      // if (res.status === 401) {
+      //   console.warn("Not authenticated with Microsoft. Redirecting to login...");
+      //   window.location.href = "/api/auth/login";
+      //   return;
+      // }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       const events: OutlookEvent[] = data?.value || [];
